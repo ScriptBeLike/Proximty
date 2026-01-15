@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROXMTY | Network & Frame Optimizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;400;700&display=swap');
+
+        :root {
+            --scan-color: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            overflow: hidden;
+        }
+
+        /* Scanline effect */
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, var(--scan-color) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 10s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100%; }
+        }
+
+        /* Glitch text effect utility */
+        .glitch-text:hover {
+            animation: glitch 0.3s cubic-bezier(.25, .46, .45, .94) both infinite;
+            color: #ccc;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0) }
+            20% { transform: translate(-2px, 2px) }
+            40% { transform: translate(-2px, -2px) }
+            60% { transform: translate(2px, 2px) }
+            80% { transform: translate(2px, -2px) }
+            100% { transform: translate(0) }
+        }
+
+        .border-grid {
+            background-image: 
+                linear-gradient(to right, #1a1a1a 1px, transparent 1px),
+                linear-gradient(to bottom, #1a1a1a 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Custom scrollbar for logs */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #000; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #333; 
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #fff; 
+        }
+
+        .btn-hover {
+            transition: all 0.2s ease;
+        }
+        .btn-hover:hover {
+            background-color: white;
+            color: black;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative border-grid">
+
+    <!-- Ambient Background Elements -->
+    <div class="scanline"></div>
+    <div class="absolute top-4 left-6 text-xs text-gray-500 tracking-widest">
+        SYSTEM: PROXMTY_V1.0<br>
+        STATUS: <span id="sys-status" class="text-white">IDLE</span>
+    </div>
+    <div class="absolute top-4 right-6 text-xs text-right text-gray-500">
+        <span id="clock">00:00:00</span><br>
+        SERVER: LOCALHOST
+    </div>
+
+    <!-- Main Container -->
+    <div class="z-20 w-full max-w-4xl p-6 md:p-12 flex flex-col gap-8">
+        
+        <!-- Header -->
+        <header class="text-center mb-4">
+            <h1 class="text-6xl md:text-8xl font-bold tracking-tighter tracking-[-0.05em] glitch-text cursor-default">
+                PROXMTY
+            </h1>
+            <p class="text-xs tracking-[0.5em] text-gray-400 mt-2 uppercase">Frame & Latency Optimization Unit</p>
+        </header>
+
+        <!-- Metrics Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-0 border border-white/20 bg-black/80 backdrop-blur-sm">
+            
+            <!-- FPS Section -->
+            <div class="border-b md:border-b-0 md:border-r border-white/20 p-8 flex flex-col items-center justify-center relative group">
+                <div class="absolute top-2 left-3 text-[10px] text-gray-500 uppercase tracking-widest">Frames Per Second</div>
+                <div class="flex items-baseline">
+                    <span id="fps-display" class="text-7xl font-mono font-bold transition-all duration-100">60</span>
+                    <span class="text-sm text-gray-500 ml-2">FPS</span>
+                </div>
+                <!-- Mini Graph Visualization -->
+                <div class="w-full h-8 mt-4 flex items-end gap-[2px] opacity-30" id="fps-graph">
+                    <!-- Bars injected by JS -->
+                </div>
+            </div>
+
+            <!-- Ping Section -->
+            <div class="p-8 flex flex-col items-center justify-center relative">
+                <div class="absolute top-2 left-3 text-[10px] text-gray-500 uppercase tracking-widest">Latency (ms)</div>
+                <div class="flex items-baseline">
+                    <span id="ping-display" class="text-7xl font-mono font-bold transition-all duration-100 text-white">24</span>
+                    <span class="text-sm text-gray-500 ml-2">MS</span>
+                </div>
+                <div class="w-full h-8 mt-4 flex items-end justify-end gap-[2px] opacity-30" id="ping-graph">
+                    <!-- Bars injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Terminal Log -->
+        <div class="h-32 border border-white/20 p-4 font-mono text-xs text-gray-400 overflow-y-auto bg-black/90" id="console-log">
+            <div class="text-gray-600">> Initializing Proxmty Interface...</div>
+            <div class="text-gray-600">> Hardware detection active.</div>
+            <div class="text-gray-600">> Monitoring current frame cycles...</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex justify-center mt-4">
+            <button id="boost-btn" onclick="startBoost()" class="group relative px-12 py-4 bg-black border border-white text-white font-bold tracking-widest uppercase overflow-hidden btn-hover">
+                <span class="relative z-10" id="btn-text">INITIATE BOOST</span>
+                <div id="progress-bar" class="absolute top-0 left-0 h-full bg-white opacity-20 w-0 transition-none"></div>
+            </button>
+        </div>
+        
+        <div class="text-center text-[10px] text-gray-600 uppercase tracking-widest mt-4">
+            Caution: High performance mode may increase thermal output.
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const config = {
+            baseFps: 60,
+            boostedFps: 120,
+            basePing: 35,
+            boostedPing: 12,
+            isBoosted: false
+        };
+
+        // --- DOM Elements ---
+        const fpsEl = document.getElementById('fps-display');
+        const pingEl = document.getElementById('ping-display');
+        const fpsGraph = document.getElementById('fps-graph');
+        const pingGraph = document.getElementById('ping-graph');
+        const consoleEl = document.getElementById('console-log');
+        const btnText = document.getElementById('btn-text');
+        const sysStatus = document.getElementById('sys-status');
+        const progressBar = document.getElementById('progress-bar');
+
+        // --- Logging System ---
+        function log(msg, type = 'normal') {
+            const div = document.createElement('div');
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false, hour: "numeric", minute: "numeric", second: "numeric" });
+            div.innerHTML = `<span class="opacity-50">[${time}]</span> ${msg}`;
+            
+            if (type === 'success') div.style.color = '#fff';
+            else if (type === 'warn') div.style.color = '#aaa';
+            
+            consoleEl.appendChild(div);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        // --- Graph Generators ---
+        function createGraphBars(container, count) {
+            for (let i = 0; i < count; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'w-full bg-white transition-all duration-300';
+                bar.style.height = '20%';
+                container.appendChild(bar);
+            }
+        }
+        createGraphBars(fpsGraph, 20);
+        createGraphBars(pingGraph, 20);
+
+        function updateGraph(container, value, max) {
+            const bars = container.children;
+            // Shift heights left
+            for (let i = 0; i < bars.length - 1; i++) {
+                bars[i].style.height = bars[i+1].style.height;
+            }
+            // Set new height for last bar based on percentage
+            let percent = (value / max) * 100;
+            if (percent > 100) percent = 100;
+            if (percent < 5) percent = 5;
+            bars[bars.length - 1].style.height = `${percent}%`;
+        }
+
+        // --- Simulation Logic ---
+        function updateMetrics() {
+            let currentFps, currentPing;
+
+            if (!config.isBoosted) {
+                // Normal Mode: 60 FPS target, but with lag spikes
+                // 10% chance of a "spike"
+                if (Math.random() > 0.9) {
+                    currentFps = Math.floor(Math.random() * (50 - 35) + 35); // Drop to 35-50
+                    currentPing = Math.floor(Math.random() * (120 - 60) + 60); // Ping spike
+                } else {
+                    currentFps = Math.floor(Math.random() * (62 - 55) + 55); // Stable 55-62
+                    currentPing = Math.floor(Math.random() * (45 - 25) + 25); // Stable 25-45
+                }
+            } else {
+                // Boosted Mode: High FPS, Low Ping, very stable
+                currentFps = Math.floor(Math.random() * (125 - 118) + 118); // 118-125
+                currentPing = Math.floor(Math.random() * (15 - 5) + 5);     // 5-15ms
+            }
+
+            // Update Text
+            fpsEl.innerText = currentFps;
+            pingEl.innerText = currentPing;
+
+            // Visual feedback for drops
+            if (currentFps < 50) fpsEl.classList.add('text-gray-500');
+            else fpsEl.classList.remove('text-gray-500');
+
+            // Update Graphs
+            updateGraph(fpsGraph, currentFps, 144);
+            updateGraph(pingGraph, currentPing, 100);
+        }
+
+        // Loop
+        setInterval(updateMetrics, 500); // Update every 500ms
+        
+        // Clock
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+        }, 1000);
+
+
+        // --- Boost Sequence ---
+        async function startBoost() {
+            if (config.isBoosted) return; // Already boosted
+
+            const btn = document.getElementById('boost-btn');
+            btn.onclick = null; // Disable click
+            btn.classList.remove('btn-hover');
+            btn.style.cursor = 'wait';
+            
+            sysStatus.innerText = "OPTIMIZING...";
+            sysStatus.classList.add("animate-pulse");
+
+            // Fake terminal optimization sequence
+            const steps = [
+                { msg: "> Stopping background services...", delay: 800 },
+                { msg: "> Clearing RAM cache...", delay: 1500 },
+                { msg: "> Flushing DNS resolver...", delay: 800 },
+                { msg: "> Optimizing TCP/IP packet size...", delay: 1200 },
+                { msg: "> Overclocking render thread...", delay: 1000 },
+                { msg: "> Unlocking framerate cap...", delay: 500 },
+                { msg: ">> BOOST COMPLETE", delay: 200 }
+            ];
+
+            let totalTime = steps.reduce((acc, curr) => acc + curr.delay, 0);
+            let currentTime = 0;
+
+            // Animate progress bar
+            progressBar.style.transition = `width ${totalTime}ms linear`;
+            setTimeout(() => { progressBar.style.width = '100%'; }, 50);
+
+            for (let step of steps) {
+                btnText.innerText = "PROCESSING...";
+                await new Promise(r => setTimeout(r, step.delay));
+                log(step.msg, step.msg.includes("COMPLETE") ? 'success' : 'normal');
+            }
+
+            // Apply Boost
+            config.isBoosted = true;
+            
+            // Visual Updates after boost
+            btnText.innerText = "SYSTEM OPTIMIZED";
+            sysStatus.innerText = "MAX_PERFORMANCE";
+            sysStatus.classList.remove("animate-pulse");
+            sysStatus.classList.add("text-white", "font-bold");
+            
+            // UI Feedback
+            document.body.style.boxShadow = "inset 0 0 50px rgba(255,255,255,0.1)";
+            fpsEl.classList.add("text-white", "drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]");
+            
+            log("Running at peak efficiency.", "success");
+        }
+
+        // Initialize
+        log("Welcome to Proxmty.");
+        log("System Analysis: UNOPTIMIZED");
+    </script>
+</body>
+</html>
